@@ -1,4 +1,4 @@
-import ollama
+﻿import ollama
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 text_splitter = RecursiveCharacterTextSplitter(
@@ -35,3 +35,18 @@ async def chat_with_document(text: str, question: str) -> str:
 
 def split_text(text: str) -> list[str]:
     return text_splitter.split_text(text)
+
+def voice_reply(question: str) -> str:
+    response = ollama.chat(
+        model="llama3.2:1b",
+        messages=[
+            {
+                "role": "system",
+                "content": "You are a voice assistant. Reply in 1-2 short spoken sentences. No lists, no markdown, no emojis.",
+            },
+            {"role": "user", "content": question},
+        ],
+         keep_alive="30m",
+        options={"num_predict": 80},
+    )
+    return response["message"]["content"]

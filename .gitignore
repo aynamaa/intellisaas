@@ -8,3 +8,13 @@ __pycache__/
 .next/
 dist/
 *.egg-info/
+
+.env
+.venv/
+node_modules/
+.next/
+__pycache__/
+*.wav
+temp_*
+backend/piper_voices/
+backend/uploads/

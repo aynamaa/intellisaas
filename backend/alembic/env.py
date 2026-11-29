@@ -11,6 +11,8 @@ from app.db.base import Base
 from app.core.config import settings
 from app.models.user import User
 from app.models.document import Document
+from app.models.conversation import Conversation
+from app.models.message import Message
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config

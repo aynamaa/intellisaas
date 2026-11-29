@@ -1,4 +1,4 @@
-from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, Response
+from fastapi import APIRouter, UploadFile, File, Form, Depends, HTTPException, Response
 from fastapi.concurrency import run_in_threadpool
 from app.api.dependencies import get_current_user
 from app.services.voice_service import transcribe_audio, synthesize_speech
@@ -8,6 +8,10 @@ import shutil
 import os
 import uuid
 import time
+from urllib.parse import quote
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.db.session import get_db
+from app.services.chat_service import chat_reply
 
 router = APIRouter(prefix="/voice", tags=["voice"])
 
@@ -50,7 +54,9 @@ async def speak(
 @router.post("/chat")
 async def voice_chat(
     file: UploadFile = File(...),
-    current_user: dict = Depends(get_current_user)
+    conversation_id: str | None = Form(None),
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
     temp_filename = f"temp_{uuid.uuid4()}.wav"
     with open(temp_filename, "wb") as buffer:
@@ -67,7 +73,9 @@ async def voice_chat(
     if not question.strip():
         raise HTTPException(status_code=400, detail="No speech detected")
 
-    answer = await run_in_threadpool(voice_reply, question)
+    conv_id, answer = await chat_reply(
+        db, uuid.UUID(current_user["sub"]), conversation_id, question, voice=True
+    )
     t2 = time.perf_counter()
 
     audio_bytes = await run_in_threadpool(synthesize_speech, answer)
@@ -79,5 +87,10 @@ async def voice_chat(
     return Response(
         content=audio_bytes,
         media_type="audio/wav",
-        headers={"X-Timing": timing},
+        headers={
+            "X-Timing": timing,
+            "X-Conversation-Id": str(conv_id),
+            "X-Transcript": quote(question),
+            "X-Reply": quote(answer),
+        },
     )

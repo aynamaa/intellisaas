@@ -50,3 +50,16 @@ def voice_reply(question: str) -> str:
         options={"num_predict": 80},
     )
     return response["message"]["content"]
+VOICE_SYSTEM = "You are a voice assistant. Reply in 1-2 short spoken sentences. No lists, no markdown, no emojis."
+TEXT_SYSTEM = "You are a helpful assistant. Be clear and concise."
+
+
+def chat_with_history(history: list[dict], voice: bool = False) -> str:
+    system = VOICE_SYSTEM if voice else TEXT_SYSTEM
+    response = ollama.chat(
+        model="llama3.2:1b",
+        messages=[{"role": "system", "content": system}] + history,
+        keep_alive="30m",
+        options={"num_predict": 80 if voice else 300},
+    )
+    return response["message"]["content"]

@@ -1,52 +1,69 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/lib/auth";
+import { api } from "@/lib/api";
 
 const API = "http://localhost:8000";
 
 type Msg = { role: "user" | "assistant"; content: string };
+type Conv = { id: string; title: string };
 type Status = "idle" | "recording" | "thinking" | "speaking";
 
 export default function VoicePage() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [token, setToken] = useState<string | null>(null);
+  const { token, ready, logout } = useAuth();
+  const router = useRouter();
   const [status, setStatus] = useState<Status>("idle");
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<Msg[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [conversations, setConversations] = useState<Conv[]>([]);
   const [text, setText] = useState("");
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const bottom = useRef<HTMLDivElement | null>(null);
 
+  const busy = status === "thinking" || status === "speaking";
+
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, status]);
 
-  async function login() {
-    setMessage("");
-    try {
-      const res = await fetch(`${API}/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-      if (!res.ok) {
-        setMessage("Login failed: check email and password");
-        return;
-      }
-      const data = await res.json();
-      setToken(data.access_token);
-    } catch {
-      setMessage("Cannot reach the backend (is it running?)");
-    }
+  useEffect(() => {
+    if (ready && !token) router.replace("/login");
+  }, [ready, token, router]);
+
+  useEffect(() => {
+    if (!ready || !token) return;
+    api<Conv[]>("/chat/conversations")
+      .then(setConversations)
+      .catch(() => {});
+  }, [ready, token, conversationId]);
+
+  async function onLogout() {
+    await logout();
+    router.replace("/login");
   }
 
   function newChat() {
     setMessages([]);
     setConversationId(null);
     setMessage("");
+  }
+
+  async function openConversation(id: string) {
+    if (busy || status === "recording") return;
+    setMessage("");
+    try {
+      const data = await api<Msg[] | { value: Msg[] }>(
+        `/chat/conversations/${id}/messages`
+      );
+      setMessages(Array.isArray(data) ? data : data.value);
+      setConversationId(id);
+    } catch {
+      setMessage("Could not load that conversation");
+    }
   }
 
   async function sendText() {
@@ -144,100 +161,109 @@ export default function VoicePage() {
     }
   }
 
-  const busy = status === "thinking" || status === "speaking";
   const micLabel = {
     idle: "Start recording",
     recording: "Stop and send",
     thinking: "Thinking...",
     speaking: "Speaking...",
-  }[status];
+    }[status];
 
   return (
-    <main className="mx-auto flex h-screen max-w-md flex-col gap-4 p-8">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Voice assistant</h1>
-        {token && (
-          <button className="rounded border px-2 py-1 text-sm" onClick={newChat}>
-            New chat
-          </button>
-        )}
-      </div>
-
-      {!token ? (
-        <div className="flex flex-col gap-2">
-          <input
-            className="rounded border p-2 text-black"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email"
-          />
-          <input
-            className="rounded border p-2 text-black"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Password"
-          />
-          <button className="rounded bg-blue-600 p-2 text-white" onClick={login}>
-            Log in
-          </button>
-        </div>
-      ) : (
-        <>
-          <div className="flex flex-1 flex-col gap-2 overflow-y-auto rounded border p-3">
-            {messages.length === 0 && (
-              <p className="text-sm opacity-60">
-                Type a message or press the mic to start talking.
-              </p>
-            )}
-            {messages.map((m, i) => (
-              <div
-                key={i}
-                className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${
-                  m.role === "user"
-                    ? "self-end bg-blue-600 text-white"
-                    : "self-start bg-gray-200 text-black"
-                }`}
-              >
-                {m.content}
-              </div>
-            ))}
-            {status === "thinking" && (
-              <div className="self-start text-sm opacity-60">Thinking...</div>
-            )}
-            <div ref={bottom} />
-          </div>
-
-          <div className="flex gap-2">
-            <input
-              className="flex-1 rounded border p-2 text-black"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && sendText()}
-              placeholder="Type a message"
-              disabled={busy || status === "recording"}
-            />
+    <div className="flex h-screen">
+      <aside className="hidden w-64 flex-col gap-2 border-r p-4 md:flex">
+        <button className="rounded border px-2 py-1 text-sm" onClick={newChat}>
+          + New chat
+        </button>
+        <div className="flex flex-1 flex-col gap-1 overflow-y-auto">
+          {conversations.map((c) => (
             <button
-              className="rounded bg-blue-600 px-3 text-white disabled:opacity-50"
-              onClick={sendText}
-              disabled={busy || status === "recording" || !text.trim()}
+              key={c.id}
+              onClick={() => openConversation(c.id)}
+              className={`w-full truncate rounded px-2 py-2 text-left text-sm ${
+                c.id === conversationId
+                  ? "bg-gray-200 text-black"
+                  : "hover:bg-gray-100 hover:text-black"
+              }`}
             >
-              Send
+              {c.title}
             </button>
+          ))}
+        </div>
+      </aside>
+
+      <main className="mx-auto flex h-screen max-w-md flex-1 flex-col gap-4 p-8">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-bold">Voice assistant</h1>
+            {token && (
+              <button className="rounded border px-2 py-1 text-sm" onClick={onLogout}>
+                Log out
+              </button>
+            )}
           </div>
+          {token && (
+            <button className="rounded border px-2 py-1 text-sm md:hidden" onClick={newChat}>
+              New chat
+            </button>
+          )}
+        </div>
 
-          <button
-            className="rounded bg-green-600 p-3 text-white disabled:opacity-50"
-            disabled={busy}
-            onClick={status === "recording" ? stopRecording : startRecording}
-          >
-            {micLabel}
-          </button>
-        </>
-      )}
+        {token && (
+          <>
+            <div className="flex flex-1 flex-col gap-2 overflow-y-auto rounded border p-3">
+              {messages.length === 0 && (
+                <p className="text-sm opacity-60">
+                  Type a message or press the mic to start talking.
+                </p>
+              )}
+              {messages.map((m, i) => (
+                <div
+                  key={i}
+                  className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${
+                    m.role === "user"
+                      ? "self-end bg-blue-600 text-white"
+                      : "self-start bg-gray-200 text-black"
+                  }`}
+                >
+                  {m.content}
+                </div>
+              ))}
+              {status === "thinking" && (
+                <div className="self-start text-sm opacity-60">Thinking...</div>
+              )}
+              <div ref={bottom} />
+            </div>
 
-      {message && <p className="text-sm">{message}</p>}
-    </main>
+            <div className="flex gap-2">
+              <input
+                className="flex-1 rounded border p-2 text-black"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && sendText()}
+                placeholder="Type a message"
+                disabled={busy || status === "recording"}
+              />
+              <button
+                className="rounded bg-blue-600 px-3 text-white disabled:opacity-50"
+                onClick={sendText}
+                disabled={busy || status === "recording" || !text.trim()}
+              >
+                Send
+              </button>
+            </div>
+
+            <button
+              className="rounded bg-green-600 p-3 text-white disabled:opacity-50"
+              disabled={busy}
+              onClick={status === "recording" ? stopRecording : startRecording}
+            >
+              {micLabel}
+            </button>
+          </>
+        )}
+
+        {message && <p className="text-sm">{message}</p>}
+      </main>
+    </div>
   );
 }

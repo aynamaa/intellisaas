@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
@@ -195,6 +196,7 @@ export default function VoicePage() {
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-bold">Voice assistant</h1>
+            <Link href="/documents" className="rounded border px-2 py-1 text-sm">Documents</Link>
             {token && (
               <button className="rounded border px-2 py-1 text-sm" onClick={onLogout}>
                 Log out

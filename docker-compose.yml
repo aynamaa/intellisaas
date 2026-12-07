@@ -27,6 +27,7 @@ services:
     volumes:
       - ./backend/piper_voices:/app/piper_voices
       - hf_cache:/root/.cache/huggingface
+      - uploads:/app/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -44,3 +45,4 @@ services:
 volumes:
   pgdata:
   hf_cache:
+  uploads:

@@ -1,5 +1,7 @@
 # IntelliSaaS
 
+[![CI](https://github.com/aynamaa/intellisaas/actions/workflows/ci.yml/badge.svg)](https://github.com/aynamaa/intellisaas/actions/workflows/ci.yml)
+
 A fully local AI assistant: talk to it by voice, chat by text with saved history, and upload documents to get summaries and answers. Speech recognition, the language model, and speech synthesis all run on your own machine. No cloud AI API is needed.
 
 ## Features

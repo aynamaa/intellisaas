@@ -125,6 +125,7 @@ docker-compose.yml
 - **Speed:** everything runs on CPU. A voice reply takes about 30 seconds (roughly 3-8 s transcription, 10-15 s LLM, 5-12 s speech).
 - **Transcription accuracy:** the Whisper `tiny` model is fast but mishears often. A larger model in `backend/app/services/voice_service.py` improves accuracy and adds latency.
 - **Document Q&A has no memory:** each question is answered on its own, and the on-screen history resets when you switch documents.
+- **Uploaded files:** document uploads are stored in the `uploads` Docker volume, so they survive restarts. `docker compose down -v` deletes them.
 - **Ports:** PostgreSQL is published on host port 5433 so it does not clash with a local Postgres on 5432.
 - **Dependency pin:** `av==18.0.0` is pinned in `backend/requirements.txt` because `av` 19 breaks `faster-whisper` 1.2.1.
 - **Frontend API URL:** `NEXT_PUBLIC_API_URL` is baked into the frontend at build time (set in `docker-compose.yml`). Rebuild the frontend image after changing it.

@@ -18,3 +18,4 @@ __pycache__/
 temp_*
 backend/piper_voices/
 backend/uploads/
+.pytest_cache/
